@@ -131,3 +131,21 @@ describe('listTranscriptions', () => {
     expect(page.hasMore).toBe(true)
   })
 })
+
+describe('retention metadata', () => {
+  it('preserves null expiry fields from credits and settings', async () => {
+    const retention = { mode: 'unlimited', deletesAfter: null, retentionDays: null, policyDate: null } as const
+    const calls: string[] = []
+    const fetch = (async (url: string | URL) => {
+      const path = new URL(url).pathname
+      calls.push(path)
+      return Response.json(path.endsWith('/credits')
+        ? { credits: 42, tier: 'free', subscriptionStatus: null, storageUsed: 2, storageUsedCapped: false, storageLimit: -1, retention }
+        : { retention })
+    }) as unknown as typeof globalThis.fetch
+    const rs = new ReelScribe('rs_test', { fetch })
+    expect((await rs.getCredits()).retention).toEqual(retention)
+    expect((await rs.getSettings()).retention).toEqual(retention)
+    expect(calls).toEqual(['/v1/credits', '/v1/settings'])
+  })
+})
