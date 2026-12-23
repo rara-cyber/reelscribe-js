@@ -121,27 +121,19 @@ export interface TranscriptionList {
 }
 
 /**
- * How long transcriptions are kept.
- *
- * - `unlimited` — subscription is active; nothing is auto-deleted.
- * - `rolling` — never subscribed; each transcription is removed
- *   `retentionDays` after it was created.
- * - `lapsing` — subscription ended; the whole library is removed at
- *   `deletesAfter`.
+ * "unlimited" applies to every plan under the current policy.
+ * "rolling" and "lapsing" are retired wire values from older deployments.
  */
 export type RetentionMode = 'unlimited' | 'rolling' | 'lapsing'
 
 export interface RetentionInfo {
   mode: RetentionMode
-  /** Epoch ms when the library is deleted. Only set for `lapsing`. */
+  /** Legacy deletion timestamp; null under the current policy. */
   deletesAfter: number | null
-  /** Length of the rolling window, in days. */
-  retentionDays: number
-  /**
-   * Epoch ms of the retention policy start. Anything created before this is
-   * grandfathered and never auto-deleted, on any tier.
-   */
-  policyDate: number
+  /** Legacy rolling window in days; null under the current policy. */
+  retentionDays: number | null
+  /** Legacy policy start timestamp; null under the current policy. */
+  policyDate: number | null
 }
 
 export interface Credits {
@@ -156,14 +148,13 @@ export interface Credits {
   /** True when the real figure is above the probe, i.e. `storageUsed` is a floor. */
   storageUsedCapped: boolean
   /**
-   * Always `-1` ("no limit"). Storage is bounded by time now, not by count —
-   * see `retention`.
+   * Always `-1` ("no limit"). Saved transcriptions have no routine expiry.
    *
    * @deprecated Retained only so 1.x callers keep compiling. There is no
    * storage cap on any tier and nothing rejects an upload on count.
    */
   storageLimit: -1
-  /** When this account's transcriptions are deleted. */
+  /** Retention metadata; no routine expiry under the current policy. */
   retention: RetentionInfo
 }
 

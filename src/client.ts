@@ -139,7 +139,7 @@ export class ReelScribe {
    *
    * There is no counterpart writer. `autoPruneStorage` — the only setting this
    * endpoint ever had — was removed when storage moved from per-tier count
-   * limits to time-based retention, so `PATCH /v1/settings` always fails.
+   * limits to unlimited storage, so `PATCH /v1/settings` always fails.
    *
    * @see https://reelscribe.app/api — GET /v1/settings
    */
