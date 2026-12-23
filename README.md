@@ -143,17 +143,11 @@ console.log(credits.storageLimit)       // -1  — always; there is no storage c
 console.log(credits.retention)          // { mode: 'unlimited', deletesAfter: null, ... }
 ```
 
-There are no storage caps on any tier. Storage is bounded by time instead —
-`retention` tells you how long transcriptions are kept:
-
-| `mode` | Meaning |
-|--------|---------|
-| `unlimited` | Subscription active — nothing is ever auto-deleted |
-| `rolling` | Never subscribed — each transcription is removed `retentionDays` after it was created |
-| `lapsing` | Subscription ended — the whole library is removed at `deletesAfter` (epoch ms) |
-
-Anything created before `retention.policyDate` is grandfathered and never
-auto-deleted, on any tier.
+There are no storage caps or routine expiry on any tier. Saved transcriptions
+are kept until you delete them or close your account. The API returns
+`retention.mode: 'unlimited'` and null for `deletesAfter`, `retentionDays`,
+and `policyDate`. Older deployments can still return the retired `rolling`
+or `lapsing` modes; these do not describe the current policy.
 
 `storageUsed` is a bounded probe (up to 2,000 rows). When `storageUsedCapped`
 is `true`, treat `storageUsed` as a floor rather than an exact count.
@@ -165,8 +159,8 @@ Settings are read-only — they report your retention policy and nothing else.
 ```ts
 const { retention } = await rs.getSettings()
 
-console.log(retention.mode)          // 'rolling'
-console.log(retention.retentionDays) // 30
+console.log(retention.mode)          // 'unlimited'
+console.log(retention.retentionDays) // null
 ```
 
 There is no `updateSettings()`. `autoPruneStorage` was the only writable
@@ -215,7 +209,7 @@ try {
 ## Upgrading from 1.x
 
 The public API changed on 2026-07-31; **1.0.4 and earlier are broken against it**.
-Storage moved from per-tier count caps to time-based retention, and
+Per-tier storage count caps were removed, and
 `GET /v1/transcriptions` became cursor-paginated.
 
 | 1.x | 2.0 | What to do |
@@ -223,7 +217,7 @@ Storage moved from per-tier count caps to time-based retention, and
 | `listTranscriptions()` returned the whole library | Returns **one page** (default 100, max 200) | Loop on `nextCursor` while it is non-`null` — see [List Transcriptions](#list-transcriptions) |
 | `total` read as a library count | `total` is the **page** length | Branch on `hasMore` instead |
 | `updateSettings({ autoPruneStorage })` | **Removed** | Delete the call. `PATCH /v1/settings` now always returns 400 |
-| `Settings.autoPruneStorage` | `Settings.retention` | Read `retention.mode` / `retention.retentionDays` |
+| `Settings.autoPruneStorage` | `Settings.retention` | Read `retention.mode`; legacy date fields are nullable |
 | `Credits.storageLimit` was a per-tier number | Always `-1` | Drop any "storage full" logic; check `retention` instead |
 | `STORAGE_LIMIT` (403) error | **Retired** | Remove the branch — nothing returns it |
 | — | `Credits.storageUsedCapped` added | `storageUsed` is a floor when this is `true` |
