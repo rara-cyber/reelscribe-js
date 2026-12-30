@@ -13,27 +13,41 @@ npm install reelscribe
 
 ## Quick Start
 
+Create an [API key](https://reelscribe.app/api) and set `REELSCRIBE_API_KEY` in your environment. Set `VIDEO_URL` to a supported video link. Run this TypeScript example as an ES module.
+
 ```ts
 import { ReelScribe } from 'reelscribe'
 
-const rs = new ReelScribe('rs_your_api_key')
+const key = process.env.REELSCRIBE_API_KEY
+const url = process.env.VIDEO_URL
+if (!key || !url) throw new Error('Set REELSCRIBE_API_KEY and VIDEO_URL')
 
-// Submit a video for transcription
-const result = await rs.transcribe({
-  url: 'https://www.instagram.com/reel/ABC123/',
-})
+const rs = new ReelScribe(key)
+const job = await rs.transcribe({ url })
+const lookup = 'duplicate' in job
+  ? { id: job.transcription.id }
+  : { requestId: job.requestId }
 
-if ('duplicate' in result) {
-  // Already transcribed — the text comes straight back, no credit spent.
-  console.log(result.transcription.transcription)
-} else {
-  // Poll for the result
-  const transcription = await rs.getTranscription({ requestId: result.requestId })
-  console.log(transcription.transcription)
+async function waitForTranscript() {
+  if ('duplicate' in job && job.transcription.status === 'completed') {
+    return job.transcription.transcription
+  }
+  for (let attempt = 0; attempt < 30; attempt++) {
+    if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 2000))
+    const current = await rs.getTranscription(lookup)
+    if (current.status === 'completed') return current.transcription
+    if (current.status === 'failed' || current.status === 'cancelled') {
+      throw new Error(current.errorMessage || current.status)
+    }
+  }
+  throw new Error('Still processing. Check the same job again later.')
 }
+
+console.log('Job reference', lookup)
+console.log(await waitForTranscript())
 ```
 
-> Get your API key from the [ReelScribe dashboard](https://reelscribe.app/api).
+The example submits once and checks status up to 30 times. If processing takes longer, keep the job reference and use `getTranscription` again. For background workflows, [use a webhook](#with-webhook).
 
 ## Usage
 
@@ -236,11 +250,8 @@ like a plausible library count. If you list transcriptions, you must upgrade.
 ## Configuration
 
 ```ts
-const rs = new ReelScribe('rs_your_api_key', {
-  // Override the base URL (useful for testing)
-  baseUrl: 'https://staging.reelscribe.app',
-  // Provide a custom fetch implementation
-  fetch: myCustomFetch,
+const client = new ReelScribe(key, {
+  fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(60_000) }),
 })
 ```
 
@@ -263,7 +274,7 @@ const rs = new ReelScribe('rs_your_api_key', {
 
 - [ReelScribe](https://reelscribe.app) — Video transcription for content creators
 - [API Documentation](https://reelscribe.app/api) — Full endpoint reference & API key management
-- [Pricing](https://reelscribe.app/pricing) — Plans starting at $9.99/month
+- [Pricing](https://reelscribe.app/pricing) — Current plans and credits
 
 ## License
 
